@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Milk Diary</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1d5fbf">
+<meta name="claude:search" content="A simple milk diary for recording daily and extra milk bought from a milkman. It totals the litres and the bill for each month in rupees.">
+<style>
+:root{--bg:#eef4fb;--card:#fff;--ink:#14263f;--soft:#53657e;--blue:#1d5fbf;--on:#fff;--line:#c9d8ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1a2b;--card:#182740;--ink:#eef4fb;--soft:#a9bbd4;--blue:#7fb2ff;--on:#0f1a2b;--line:#2d4366}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1a2b;--card:#182740;--ink:#eef4fb;--soft:#a9bbd4;--blue:#7fb2ff;--on:#0f1a2b;--line:#2d4366}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:16px}
+h1{margin:4px 0 12px;font-size:28px}
+h2{font-size:20px;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;margin-bottom:10px;color:var(--soft)}
+input{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 12px;font:inherit;font-size:20px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:0;min-height:44px;padding:8px 14px}
+#save{width:100%;background:var(--blue);color:var(--on);font-weight:700;font-size:20px}
+#total{font-size:40px;font-weight:800;color:var(--blue);margin:6px 0}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+li button{background:none;color:var(--blue);border:1px solid var(--line)}
+p{margin:6px 0;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<h1>🥛 Milk Diary</h1>
+<section>
+<h2>Write today’s milk</h2>
+<label>Date<input type="date" id="date"></label>
+<label>Daily milk (litres)<input type="number" id="qty" min="0" step="0.25" inputmode="decimal"></label>
+<label>Extra milk (litres)<input type="number" id="extra" min="0" step="0.25" inputmode="decimal" placeholder="0"></label>
+<label>Price of 1 litre (₹)<input type="number" id="rate" min="0" step="0.5" inputmode="decimal"></label>
+<button id="save">Save</button>
+<p id="msg" role="status"></p>
+</section>
+<section>
+<h2>Month bill</h2>
+<label>Month<input type="month" id="month"></label>
+<div id="total">₹0</div>
+<p id="sum"></p>
+<ul id="list"></ul>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let data={days:{},qty:1,rate:''};
+try{data=Object.assign(data,JSON.parse(localStorage.getItem('milk')||'{}'))}catch(e){}
+const n=new Date(),today=new Date(n-n.getTimezoneOffset()*60000).toISOString().slice(0,10);
+function store(){try{localStorage.setItem('milk',JSON.stringify(data));return true}catch(e){return false}}
+function fill(){const d=data.days[$('date').value];$('qty').value=d?d.qty:data.qty;$('extra').value=d&&d.extra?d.extra:'';$('rate').value=d?d.rate:data.rate;$('msg').textContent=d?'Already written for this date. Save will change it.':''}
+function show(){
+const keys=Object.keys(data.days).filter(k=>k.startsWith($('month').value)).sort();
+let l=0,x=0,cost=0;$('list').textContent='';
+keys.forEach(k=>{const d=data.days[k],t=d.qty+d.extra;l+=t;x+=d.extra;cost+=t*d.rate;
+const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');
+s.textContent=k.slice(8)+'/'+k.slice(5,7)+': '+t+' L'+(d.extra?' ('+d.extra+' extra)':'')+', ₹'+(t*d.rate).toFixed(2);
+b.textContent='Change';b.onclick=()=>{$('date').value=k;fill();scrollTo(0,0)};
+li.append(s,b);$('list').append(li)});
+$('total').textContent='₹'+cost.toFixed(2);
+$('sum').textContent=keys.length?l+' litres in '+keys.length+' days, including '+x+' extra':'No milk written for this month yet.'}
+$('save').onclick=()=>{
+const k=$('date').value,qty=+$('qty').value,extra=+$('extra').value,rate=+$('rate').value;
+if(!k||qty<0||extra<0||!(rate>0)){$('msg').textContent='Please fill the date and the price of 1 litre.';return}
+data.days[k]={qty,extra,rate};data.rate=rate;if(qty>0)data.qty=qty;
+const ok=store();$('month').value=k.slice(0,7);show();
+$('msg').textContent=ok?'Saved ✓':'This phone could not save. Please note it on paper too.'};
+$('date').value=today;$('month').value=today.slice(0,7);$('date').onchange=fill;$('month').onchange=show;fill();show();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
